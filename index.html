@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f5f7">
 <title>Performance</title>
-<meta name="performance-version" content="33">
+<meta name="performance-version" content="34">
 <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Ctext y="52" font-size="52"%3E%E2%9C%88%EF%B8%8F%3C/text%3E%3C/svg%3E'>
 <style>
 :root{
@@ -603,7 +603,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.plane-wrap,button,input{transition:none!important}}
 @media print{.card{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}}
 </style>
-</head><body>
+<style id="fuel-v34">#fuelV23 .f26endpoints{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-top:10px}#fuelV23 .f26endpoints[hidden]{display:none!important}.f34airports{font-size:12px;color:var(--muted);font-weight:650;margin-left:6px;white-space:nowrap}#fuelV23 .p32chips{margin-top:10px}</style></head><body>
 <div class="wrap">
 <div class="top"><div><div class="eyebrow" id="model"></div><h1>Performance</h1></div>
 <div class="mode-wrap"><div class="rwy-switch" id="flightRules" role="group" aria-label="Uçuş kuralları"><button id="modeVFR" type="button">VFR</button><button id="modeIFR" type="button">IFR</button></div><div class="rwy-switch" id="aircraft"><button data-type="GC">C172S</button><button data-type="da40">DA40</button><button data-type="da42">DA42 NG</button><button data-type="vi">DA42-VI</button></div></div></div>
@@ -2497,7 +2497,7 @@ const NavLog24=(()=>{
   const remaining=c.remaining.trim().split(/\n+/).map(s=>s.trim()).filter(s=>/^\d+(?:[.,]\d+)?$/.test(s)).map(number);
   const altitude=c.alt.trim().split(/\n+/).map(s=>s.trim()).filter(s=>/^\d{3,5}$/.test(s)).map(number);
   const route=c.route.replace(/\s+/g,' ').trim().replace(/^C(?:ll|II|11)\b/i,'CII');
-  if(!total||!fuel||!remaining.length||!altitude.length||!route)throw Error('NavLog şablonu tam okunamadı; değerleri kontrol ederek kısa giriş kullan.');
+  if(!total||!fuel||!remaining.length||!altitude.length||!route)throw Error('NavLog okunamadı.');
   const norm=x=>String(x).trim().toUpperCase().replace(/^C[IL1]{2}$/,'CII');
   const first=norm((c.from||'').trim().split(/\n+/)[0]),last=norm((c.to||'').trim().split(/\n+/).at(-1));
   const data={route,closed:!!first&&first===last,first,last,nm:number(total[1]),ete:number(total[2]),onboard:number(fuel[1]),end:remaining.at(-1),alt:Math.max(...altitude),levels:altitude};
@@ -2532,7 +2532,7 @@ const NavLog24=(()=>{
    await worker.setParameters({tessedit_pageseg_mode:6});
    async function rec(can,rect){const r=await worker.recognize(crop(can,rect));return r.data.text;}
    const headers=await rec(p,[.49,.018,.74,.053]);
-   if(!/Fue[lIi1]\s*Res/i.test(headers)||!/Block/i.test(headers))throw Error('NavLog tablo başlığı eşleşmedi; kısa manuel giriş kullan.');
+   if(!/Fue[lIi1]\s*Res/i.test(headers)||!/Block/i.test(headers))throw Error('NavLog şablonu eşleşmedi.');
    const vals={};
    vals.fuel=await rec(p,[.501,.055,.573,.101]);
    vals.route=await rec(p,[.804,.055,.907,.101]);
@@ -2685,11 +2685,37 @@ function initFuel29(){
   const valid=Number.isFinite(block)&&block>=0;
   return {valid,block:valid?block:NaN,landing:valid?block-r.taxi-r.trip:NaN,margin:valid&&Number.isFinite(r.total)?block-r.total:NaN};
  }
- const defaultRoute={route:'CII - BARAJ - ODALAR',nm:207,ete:131,alt:4500,levels:[3500,4500,3500,1500,1200],closed:true,first:'CII',last:'CII',priorBurn:20.2};
+ const defaultRoute={route:'CII - BARAJ - ODALAR',nm:207,ete:131,alt:4500,levels:[3500,4500,3500,1500,1200],closed:true,first:'CII',last:'CII',depCode:'LTBD',arrCode:'LTBD'};
  function routes(){try{return {'CII - BARAJ - ODALAR':defaultRoute,...JSON.parse(localStorage.getItem('fuel24.routes')||'{}')}}catch{return {'CII - BARAJ - ODALAR':defaultRoute}}}
  function options(){return '<option value="">Kayıtlı rota seç</option>'+Object.keys(routes()).map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')}
  const norm=x=>String(x||'').toLocaleUpperCase('tr-TR').replace(/ÇILDIR|ÇİLDİR|LTBD/g,'CII').replace(/[İIı]/g,'I').replace(/[^A-Z0-9]+/g,' ').trim();
- host.innerHTML='<div class="f26top"><label>Rota<select id="f26_saved">'+options()+'</select></label><label>NavLog PDF<input id="f26_pdf" type="file" accept=".pdf,application/pdf"></label>'+field('block','Block Fuel · USG','Yakıt miktarı')+field('divert','Divert Fuel · USG','Manuel')+'</div><p id="f26_status" class="f24muted" role="status"></p><div id="f26_results" aria-live="polite"></div><div id="f26_source" class="f24muted"></div>';
+ const fuelAirport=x=>{
+  const raw=String(x||'').trim().toUpperCase();
+  if(!raw)return '';
+  if(Object.hasOwn(airports,raw))return raw;
+  if(norm(x)==='CII'||/^C[IL1]{2}$/.test(raw))return 'LTBD';
+  return Object.keys(airports).find(k=>norm(v15Names[k])===norm(x))||'';
+ };
+ function endpointElevation(code,useMain){
+  const r=useMain&&code===station?runway():null;
+  if(Number.isFinite(r?.elevation))return r.elevation;
+  const elevations=Object.values(airports[code]||{}).map(r=>r.elevation).filter(Number.isFinite);
+  return elevations.length?Math.max(...elevations):NaN;
+ }
+ function fuelWeather(code,dep){
+  if(code===station){
+   const q=read('qnh'),oat=read('oat');
+   if(q>=850&&q<=1100&&oat>=-60&&oat<=60)return {pa:pressureAltitude(dep,q),oat};
+  }
+  // Use only a fresh report for the route's origin, never another airport's weather.
+  const reports=[];
+  try{const x=JSON.parse(localStorage.getItem('perf.wx.'+code)||'null');if(x)reports.push(x)}catch{}
+  try{const x=JSON.parse(document.getElementById('embedded-metar').textContent)[code];if(x)reports.push(x)}catch{}
+  const valid=reports.map(x=>{try{const ob=parseRawMetar(x.rawOb,code);ob.at=x.observedAt?Date.parse(x.observedAt):metarEpoch(ob);return ob}catch{return null}}).filter(x=>x&&fresh(x)&&x.altim>=850&&x.altim<=1100&&x.temp>=-60&&x.temp<=60).sort((a,b)=>b.at-a.at)[0];
+  return valid?{pa:pressureAltitude(dep,valid.altim),oat:valid.temp}:{pa:NaN,oat:NaN};
+ }
+
+ host.innerHTML='<div class="f26top"><label>Rota<select id="f26_saved">'+options()+'</select></label><label>NavLog PDF<input id="f26_pdf" type="file" accept=".pdf,application/pdf"></label>'+field('block','Block Fuel · USG','Yakıt miktarı')+field('divert','Divert Fuel · USG','Manuel')+'</div><div id="f26_endpoints" class="f26endpoints" hidden></div><p id="f26_status" class="f24muted" role="status"></p><div id="f26_results" aria-live="polite"></div><div id="f26_source" class="f24muted"></div>';
  el('block').value=loadBlock(A);
  function pick(name){
   const k=Object.keys(routes()).find(x=>norm(x)===norm(name)||norm(x)+' CII'===norm(name));
@@ -2697,25 +2723,27 @@ function initFuel29(){
   serial++;busy=false;current={...routes()[k],kind:'saved'};el('saved').value=k;el('status').textContent='';el('divert').value='';update();return true;
  }
  function clear(){
-  serial++;busy=false;current=null;el('status').textContent='';el('results').innerHTML='';el('source').textContent='';
+  serial++;busy=false;current=null;el('status').textContent='';el('results').innerHTML='';el('source').textContent='';el('endpoints').hidden=true;el('endpoints').innerHTML='';
  }
  function update(){
   if(type!==A){type=A;el('block').value=loadBlock(A);el('divert').value='';}
   if(busy||!current)return;
   const d=current;
   const kpi=(label,value,unit)=>'<div class="f27kpi"><span>'+label+'</span><strong>'+value+' <small>'+unit+'</small></strong></div>';
-  let out='<div class="f27route"><div class="f27routeName">'+esc(d.route||'NavLog')+'</div><div class="f27kpis">'+kpi('Mesafe',f(d.nm,0),'NM')+kpi('ETE',f(d.ete,0),'dk')+kpi('Max irtifa',f(d.alt,0),'ft')+'</div></div>';
-  if(d.kind==='pdf'&&Number.isFinite(d.onboard)&&Number.isFinite(d.end))out+=note('NavLog: '+f(d.onboard,1)+' → '+f(d.end,1)+' USG · tüketim '+f(d.onboard-d.end,1)+' USG. OCR değerlerini belgeyle karşılaştır.');
-  if(d.kind==='saved'&&d.priorBurn&&A==='GC')out+=note('Önceki NavLog tüketimi: '+f(d.priorBurn,1)+' USG (20.12.2026, güncel uçuş değeri değil).');
+  const originalDep=fuelAirport(d.depCode||d.first),originalArr=d.closed?originalDep:fuelAirport(d.arrCode||d.last);
+  const depCode=originalDep||d.manualDep||'',arrCode=d.closed?depCode:originalArr||d.manualArr||'';
+  const endpoints=el('endpoints');
+  const choices=(id,label,value)=>'<label>'+label+'<select id="f26_'+id+'"><option value="">Seç</option>'+Object.keys(airports).map(c=>'<option value="'+c+'"'+(c===value?' selected':'')+'>'+c+'</option>').join('')+'</select></label>';
+  endpoints.hidden=!!originalDep&&(d.closed||!!originalArr);
+  endpoints.innerHTML=endpoints.hidden?'':(!originalDep?choices('dep','Kalkış',depCode):'')+(!d.closed&&!originalArr?choices('arr','Varış',arrCode):'');
+  if(el('dep'))el('dep').onchange=()=>{d.manualDep=val('dep');update();};
+  if(el('arr'))el('arr').onchange=()=>{d.manualArr=val('arr');update();};
+  let out='<div class="f27route"><div class="f27routeName">'+esc(d.route||'NavLog')+(depCode&&arrCode?' <small class="f34airports">'+esc(depCode+' → '+arrCode)+'</small>':'')+'</div><div class="f27kpis">'+kpi('Mesafe',f(d.nm,0),'NM')+kpi('ETE',f(d.ete,0),'dk')+kpi('Max irtifa',f(d.alt,0),'ft')+'</div></div>';
   try{
-   const w=state(),r=runway();
-   if(d.first==='CII'&&station!=='LTBD')throw Error('Bu rota Çıldır (LTBD) kalkışlı; meydanı LTBD seç.');
-   // A runway may not be selected yet; airport field elevation is still available.
-   let dep=Number.isFinite(r.elevation)?r.elevation:Object.values(airports[station]||{}).find(x=>Number.isFinite(x.elevation))?.elevation;
-   if(!Number.isFinite(dep))throw Error('Kalkış meydanı irtifası bulunamadı.');
-   const arrCode=d.closed?station:v15Arr(),ar=Object.values(airports[arrCode]||{}).find(x=>Number.isFinite(x.elevation));
-   const arr=d.closed?dep:ar?.elevation;
-   if(!Number.isFinite(arr))throw Error('Varış meydanı irtifası bulunamadı. Meydanı seç.');
+   if(!depCode||!arrCode)throw Error('Rota meydanını seç.');
+   const dep=endpointElevation(depCode,true),arr=d.closed?dep:endpointElevation(arrCode,false);
+   if(!Number.isFinite(dep)||!Number.isFinite(arr))throw Error('Meydan irtifası eksik.');
+   const w=fuelWeather(depCode,dep);
    const actual=read('weight');let mass=Number.isFinite(actual)&&actual>=P.min&&actual<=P.max?actual:P.max;
    const levels=Array.isArray(d.levels)&&d.levels.length?d.levels:[d.alt];
    const result=simpleFuel27({type:A,mass,ete:d.ete,levels,depElev:dep,arrElev:arr,pa:w.pa,oat:w.oat,rows:cruise[A],divert:n('divert')});
@@ -2731,9 +2759,9 @@ function initFuel29(){
    const card=(label,x,sub,cls='')=>'<div class="f29stat '+cls+'"><span class="f29label">'+label+'</span><div class="f29value">'+amount(x)+'</div><div class="f29sub">'+sub+'</div></div>';
    out+='<div class="f29stats">'+
     card('BLOCK FUEL',b.block,b.valid?'Planlanan başlangıç yakıtı':'Block Fuel gir','f29primary')+
-    card('REQUIRED FUEL',result.total,Number.isFinite(result.total)?'Tahmini ihtiyaç · divert dahil':'Divert girildiğinde tamamlanır')+
+    card(Number.isFinite(result.total)?'REQUIRED FUEL':'REQUIRED FUEL · DIVERT HARİÇ',Number.isFinite(result.total)?result.total:result.withoutDivert,Number.isFinite(result.total)?'Divert dahil · tahmini':'Divert hariç · tahmini')+
     card('LANDING FUEL',b.landing,'Start/Taxi/T/O ve trip sonrası',b.landing<0?'f29negative':'')+
-    card('FUEL MARGIN',b.margin,Number.isFinite(b.margin)?(b.margin<0?'Tahmini ihtiyaçtan eksik':'Tahmini ihtiyaç üzerindeki fark'):'Block ve Required Fuel gerekli',b.margin<0?'f29negative':'')+'</div>';
+    card('FUEL MARGIN',b.margin,Number.isFinite(b.margin)?(b.margin<0?'Tahmini ihtiyaçtan eksik':'Tahmini ihtiyaç üzerindeki fark'):!b.valid?'Block Fuel gir':'Divert Fuel gir',b.margin<0?'f29negative':'')+'</div>';
    if(val('block')&&!b.valid)out+=note('Block Fuel sıfır veya pozitif bir sayı olmalı.');
    if(Number.isFinite(b.landing)&&b.landing<0)out+=note('Planlanan yakıt, tahmini taxi ve trip tüketiminin altında.');
    if(Number.isFinite(b.margin)&&b.margin<0)out+=note('Planlanan Block Fuel, tahmini Required Fuel değerinden düşük.');
@@ -2741,15 +2769,15 @@ function initFuel29(){
    if(actual!==mass)flags.push('TOW: '+mass+' '+P.unit+' referansı');
    if(!Number.isFinite(w.pa)||!Number.isFinite(w.oat))flags.push('ISA referansı');
    if(A==='vi')flags.push('VI climb yaklaşık');
-   el('source').textContent=(flags.length?flags.join(' · ')+' · ':'')+'Yakıt tahmini · Block Fuel değişirse M&B/TOW’u kontrol et.';
-  }catch(err){out+=note(esc(err.message));el('source').textContent='Yakıt tahmini tamamlanamadı; kaynak verileri kontrol et.';}
+   el('source').textContent='Yakıt tahmini'+(flags.length?' · '+flags.join(' · '):'');
+  }catch(err){out+='<div class="p32chips">'+perfChip(shortPerfError(err.message),'bad',err.message)+'</div>';el('source').textContent='';}
   el('results').innerHTML=out;
  }
  el('saved').onchange=()=>{if(!val('saved'))clear();else pick(val('saved'));};
  el('divert').oninput=update;
  el('block').oninput=()=>{saveBlock();update();};
- el('pdf').onchange=async()=>{const file=el('pdf').files[0];if(!file)return;const ticket=++serial;busy=true;current=null;el('results').innerHTML='';el('source').textContent='';el('status').textContent='NavLog okunuyor…';el('divert').value='';el('saved').value='';
-  try{const d=await NavLog24.read(file,msg=>{if(ticket===serial)el('status').textContent=msg;});if(ticket!==serial)return;current={...d,kind:'pdf'};busy=false;el('status').textContent=d.route+' · '+file.name;update();}
+ el('pdf').onchange=async()=>{const file=el('pdf').files[0];if(!file)return;const ticket=++serial;busy=true;current=null;el('endpoints').hidden=true;el('endpoints').innerHTML='';el('results').innerHTML='';el('source').textContent='';el('status').textContent='NavLog okunuyor…';el('divert').value='';el('saved').value='';
+  try{const d=await NavLog24.read(file,msg=>{if(ticket===serial)el('status').textContent=msg;});if(ticket!==serial)return;current={...d,kind:'pdf'};busy=false;el('status').textContent='';update();}
   catch(err){if(ticket===serial){busy=false;el('status').textContent=err.message;}}
  };
  window.addEventListener('fuel-route-template',ev=>{for(const x of [ev.detail?.route,ev.detail?.name])if(x&&pick(x))return;clear();el('saved').value='';el('status').textContent='Bu şablon için NavLog yükle veya kayıtlı rota seç.';});
